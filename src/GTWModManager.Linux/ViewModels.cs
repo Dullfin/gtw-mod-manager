@@ -139,3 +139,25 @@ public interface IUiServices
     Task<string?> PickFolderAsync(string title);
     Task CopyTextAsync(string text);
 }
+
+/// <summary>One split's time, for the splits tab.</summary>
+public sealed record SplitTimeRow(string Chapter, string Time, bool HasTime)
+{
+    public double TimeOpacity => HasTime ? 1 : 0.45;
+}
+
+/// <summary>A saved set of speedrun splits (or the active one), for the splits tab.</summary>
+public sealed class SplitSetRow(SplitSet set, bool isActive)
+{
+    public SplitSet Set { get; } = set;
+    public string Name => Set.Name;
+    public bool IsActive { get; } = isActive;
+    public bool IsNotActive => !IsActive;
+    public string TotalText => Set.Total is { } t ? SplitsService.FormatTime(t) : "—";
+    public string DetailText =>
+        (Set.Filled == Set.Times.Count ? "All splits" : $"{Set.Filled} of {Set.Times.Count} splits") +
+        $" · saved {Set.Modified:d MMM yyyy, HH:mm}";
+    public IReadOnlyList<SplitTimeRow> Times { get; } = set.Times
+        .Select((t, i) => new SplitTimeRow(SplitsService.ChapterName(i), t > 0.01f ? SplitsService.FormatTime(t) : "—", t > 0.01f))
+        .ToList();
+}

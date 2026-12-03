@@ -113,3 +113,37 @@ public static class Names
     public static string Of(ModLoader loader) => loader == ModLoader.BepInEx ? "BepInEx" : "MelonLoader";
     public static string Of(ModLoader? loader) => loader is { } l ? Of(l) : "no mod loader";
 }
+
+/// <summary>One split's time, for the splits tab.</summary>
+public sealed record SplitTimeRow(string Chapter, string Time, bool HasTime);
+
+/// <summary>A saved set of speedrun splits (or the active one), for the splits tab.</summary>
+public sealed class SplitSetRow(SplitSet set, bool isActive)
+{
+    public SplitSet Set { get; } = set;
+    public string Name => Set.Name;
+    public bool IsActive { get; } = isActive;
+    public string TotalText => Set.Total is { } t ? SplitsService.FormatTime(t) : "—";
+    public string DetailText =>
+        (Set.Filled == Set.Times.Count ? "All splits" : $"{Set.Filled} of {Set.Times.Count} splits") +
+        $" · saved {Set.Modified:d MMM yyyy, HH:mm}";
+    public IReadOnlyList<SplitTimeRow> Times { get; } = set.Times
+        .Select((t, i) => new SplitTimeRow(SplitsService.ChapterName(i), t > 0.01f ? SplitsService.FormatTime(t) : "—", t > 0.01f))
+        .ToList();
+}
+
+/// <summary>Visible when a bool is false (e.g. "no saved sets yet").</summary>
+public sealed class FalseToVisibleConverter : System.Windows.Data.IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        value is false ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}
+
+/// <summary>Visible when a number is 0 (a placeholder for an empty text box).</summary>
+public sealed class ZeroToVisibleConverter : System.Windows.Data.IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+        value is 0 ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}

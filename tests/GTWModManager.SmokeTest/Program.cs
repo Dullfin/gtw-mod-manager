@@ -322,6 +322,41 @@ using (var fakeGitHub = new ModCatalogClient($"http://localhost:{port}"))
 }
 listener.Stop();
 
+// ---- speedrun split sets ---------------------------------------------------------------------------------
+string SplitXml(params float[] t) =>
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<SpeedrunTimerData xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\r\n  <times>\r\n" +
+    string.Concat(t.Select(x => $"    <float>{x.ToString(System.Globalization.CultureInfo.InvariantCulture)}</float>\r\n")) + "  </times>\r\n</SpeedrunTimerData>";
+var splitDir = Path.Combine(work, "LocalLow", "Isto", "Get To Work");
+Directory.CreateDirectory(splitDir);
+var pb = SplitXml(28.5309448f, 40.5212555f, 0, 0, 72.88748f, 82.93323f, 0, 63.07816f, 0, 0, 9.503069f);
+var fullSplits = SplitXml(37.558033f, 57.17715f, 21.371151f, 64.55968f, 89.73022f, 75.64557f, 33.4205933f, 117.249229f, 48.1852074f, 67.35836f, 10f);
+File.WriteAllText(Path.Combine(splitDir, "best_split_times.txt"), pb);
+File.WriteAllText(Path.Combine(splitDir, "gold_split_times.txt"), pb);
+File.WriteAllText(Path.Combine(splitDir, "best_split_times_mine.txt"), fullSplits);
+File.WriteAllText(Path.Combine(splitDir, "notes.txt"), "not a split file");
+var splits = new SplitsService(splitDir);
+var active = splits.Active()!;
+Check(active.Times.Count == 11 && active.Filled == 6 && active.Total is { } partial && Math.Abs(partial - 297.454) < 0.01, $"splits: active file read (11 times, 6 filled, total of the 6 = {active.Total:F3})");
+var sets = splits.SavedSets();
+Check(sets.Select(s => s.Name).SequenceEqual(["best_split_times_mine"]), "splits: saved sets skip the game's own files and non-split files: " + string.Join(", ", sets.Select(s => s.Name)));
+Check(sets[0].Total is { } tot && Math.Abs(tot - 622.255) < 0.01, $"splits: total of a complete set ({sets[0].Total:F3})");
+Check(SplitsService.FormatTime(63.07816) == "1:03.078" && SplitsService.FormatTime(3725.5) == "1:02:05.500", "splits: time formatting");
+
+// Switching to a set keeps the current (unsaved) splits as a backup first, and copies the file exactly.
+var backupName = splits.Activate(sets[0]);
+Check(File.ReadAllText(splits.ActiveFile) == fullSplits, "splits: activating copies the set over best_split_times.txt exactly");
+Check(backupName is not null && splits.SavedSets().Any(s => s.Name == backupName && s.SameTimesAs(new SplitSet("", "", SplitsService.TryRead(Path.Combine(splitDir, "gold_split_times.txt"))!.Times, default))),
+      "splits: the previous splits were kept as a backup set: " + backupName);
+Check(File.ReadAllText(Path.Combine(splitDir, "gold_split_times.txt")) == pb, "splits: gold splits are never touched");
+Check(splits.Activate(splits.SavedSets().Single(s => s.Name == backupName)) is null, "splits: no second backup when the current splits are already saved");
+var saved = splits.SaveActiveAs("  sub 6 / any%  ");
+Check(saved == "sub 6 - any%" && File.Exists(Path.Combine(splitDir, "sub 6 - any%.txt")), "splits: save current as a named set (unsafe characters replaced): " + saved);
+Throws<IOException>(() => splits.SaveActiveAs("sub 6 / any%"), "splits: won't overwrite an existing set");
+Throws<ArgumentException>(() => splits.SaveActiveAs("gold_split_times"), "splits: won't use the game's own file names");
+var proton = SplitsService.FolderFor(new GamePaths(Path.Combine(work, "steamapps", "common", "Get To Work")));
+Check(Platform.IsWindows || proton.Replace('\\', '/').EndsWith("steamapps/compatdata/2706170/pfx/drive_c/users/steamuser/AppData/LocalLow/Isto/Get To Work"),
+      "splits: on Linux the folder is in Proton's drive next to the game: " + proton);
+
 // ---- Linux / Proton helpers (run on every OS; they only parse text) ----------------------------------
 Check(SteamLaunchOptions.Evaluate(null).State == LaunchOptionState.Missing, "launch options: none set");
 Check(SteamLaunchOptions.Evaluate("gamemoderun %command%").State == LaunchOptionState.Missing, "launch options: unrelated option");

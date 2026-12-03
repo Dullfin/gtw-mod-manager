@@ -378,6 +378,73 @@ public sealed class MainViewModel : Observable, IDisposable
 
     public string DownloadsFolder => DownloadWatcher.DownloadsFolder;
 
+    // ------------------------------------------------------------ speedrun splits
+
+    private SplitsService _splits = new(SplitsService.FolderFor(null));
+
+    /// <summary>Saved sets of splits, newest first. The active splits are shown separately.</summary>
+    public ObservableCollection<SplitSetRow> SplitSets { get; } = [];
+
+    private SplitSetRow? _activeSplits;
+    public SplitSetRow? ActiveSplits
+    {
+        get => _activeSplits;
+        private set { Set(ref _activeSplits, value); Raise(nameof(HasActiveSplits)); Raise(nameof(ActiveSplitsSubtitle)); }
+    }
+
+    public bool HasActiveSplits => ActiveSplits is not null;
+    public bool HasSplitSets => SplitSets.Count > 0;
+    public string SplitsFolder => _splits.Folder;
+
+    public string ActiveSplitsSubtitle => ActiveSplits is null ? ""
+        : SplitSets.FirstOrDefault(s => s.IsActive) is { } match ? $"Same as your saved set \"{match.Name}\"."
+        : "Not saved as a set yet. Save it below to keep it when you switch.";
+
+    public string NoActiveSplitsText => _splits.FolderExists
+        ? "The game hasn't saved any splits yet. Finish a run with the speedrun timer on, and it saves them here."
+        : "The game's save folder doesn't exist yet. Start Get To Work once, then click Refresh.";
+
+    private string _newSplitSetName = "";
+    public string NewSplitSetName { get => _newSplitSetName; set => Set(ref _newSplitSetName, value ?? ""); }
+
+    public RelayCommand UseSplitSetCommand => new(p => RunAsync("Switching splits", () => UseSplitSetAsync((SplitSetRow)p!)), _ => !IsBusy);
+    public RelayCommand SaveSplitsAsCommand => new(_ => RunAsync("Saving splits", SaveSplitsAsAsync), _ => !IsBusy && HasActiveSplits);
+    public RelayCommand OpenSplitsFolderCommand => new(() =>
+    {
+        if (Directory.Exists(_splits.Folder)) OpenFolder(_splits.Folder);
+        else Error(NoActiveSplitsText);
+    });
+
+    private void RefreshSplits()
+    {
+        _splits = new SplitsService(SplitsService.FolderFor(_service?.Paths));
+        var active = _splits.Active();
+        SplitSets.Clear();
+        foreach (var set in _splits.SavedSets())
+            SplitSets.Add(new SplitSetRow(set, active is not null && set.SameTimesAs(active)));
+        ActiveSplits = active is null ? null : new SplitSetRow(active, isActive: true);
+        foreach (var p in new[] { nameof(HasSplitSets), nameof(SplitsFolder), nameof(NoActiveSplitsText), nameof(ActiveSplitsSubtitle) }) Raise(p);
+    }
+
+    private Task UseSplitSetAsync(SplitSetRow row)
+    {
+        var backup = _splits.Activate(row.Set);
+        RefreshSplits();
+        Status = $"Now using \"{row.Name}\"." +
+                 (backup is null ? "" : $" Your previous splits were saved as \"{backup}\".") +
+                 " The game picks them up when its speedrun timer starts, or when you use Reload splits.";
+        return Task.CompletedTask;
+    }
+
+    private Task SaveSplitsAsAsync()
+    {
+        var name = _splits.SaveActiveAs(NewSplitSetName);
+        NewSplitSetName = "";
+        RefreshSplits();
+        Status = $"Saved your current splits as \"{name}\".";
+        return Task.CompletedTask;
+    }
+
     public bool IsThemeSystem { get => _settings.Theme is not ("Light" or "Dark"); set { if (value) SetTheme("System"); } }
     public bool IsThemeLight { get => _settings.Theme == "Light"; set { if (value) SetTheme("Light"); } }
     public bool IsThemeDark { get => _settings.Theme == "Dark"; set { if (value) SetTheme("Dark"); } }
@@ -447,6 +514,7 @@ public sealed class MainViewModel : Observable, IDisposable
     private async Task RefreshAllAsync()
     {
         RefreshInstalled();
+        RefreshSplits();
         try
         {
             _index = await _catalog.LoadIndexAsync(_settings.EffectiveIndexUrl);

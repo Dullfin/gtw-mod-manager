@@ -370,6 +370,125 @@
                 </Grid>
             </TabItem>
 
+            <!-- Speedrun splits -->
+            <TabItem AutomationProperties.Name="Splits">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="TimerOutline" />
+                        <TextBlock Text="Splits" />
+                    </StackPanel>
+                </TabItem.Header>
+                <TabItem.Resources>
+                    <!-- one split: chapter name over its time -->
+                    <DataTemplate x:Key="SplitChip" x:DataType="local:SplitTimeRow">
+                        <Border Classes="badge" Padding="10,5" Margin="0,0,8,8" MinWidth="96">
+                            <StackPanel>
+                                <TextBlock Classes="caption" FontSize="11" Text="{Binding Chapter}" />
+                                <TextBlock Text="{Binding Time}" FontWeight="SemiBold" Opacity="{Binding TimeOpacity}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </TabItem.Resources>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,12,4,0">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                            <TextBlock Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,12,0"
+                                       Text="The speedrun timer compares your run against these splits. Switch to a saved set, or save the current ones to come back to later. Gold splits aren't changed." />
+                            <Button Grid.Column="1" Command="{Binding OpenSplitsFolderCommand}" ToolTip.Tip="{Binding SplitsFolder}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <mi:MaterialIcon Kind="FolderOpenOutline" />
+                                    <TextBlock Text="Open folder" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <!-- the splits the game uses now -->
+                        <Border Classes="card" Margin="0,0,0,16">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <mi:MaterialIcon Kind="TimerOutline" />
+                                            <TextBlock Classes="section" Text="Current splits" />
+                                        </StackPanel>
+                                        <TextBlock Classes="hint" Text="{Binding ActiveSplitsSubtitle}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right" IsVisible="{Binding HasActiveSplits}">
+                                        <TextBlock Text="{Binding ActiveSplits.TotalText, FallbackValue=''}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                        <TextBlock Classes="caption" Text="Total" HorizontalAlignment="Right" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Classes="hint" Text="{Binding NoActiveSplitsText}" Margin="0,8,0,0" IsVisible="{Binding NoActiveSplits}" />
+
+                                <StackPanel IsVisible="{Binding HasActiveSplits}">
+                                    <ItemsControl ItemsSource="{Binding ActiveSplits.Times, FallbackValue={x:Null}}" ItemTemplate="{StaticResource SplitChip}" Margin="0,12,0,4">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBox Text="{Binding NewSplitSetName}" PlaceholderText="Name for a new set, e.g. Sub 6 any%" />
+                                        <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding SaveSplitsAsCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <mi:MaterialIcon Kind="ContentSaveOutline" />
+                                                <TextBlock Text="Save as set" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- saved sets -->
+                        <TextBlock Classes="section" Text="Saved sets" Margin="2,0,0,8" />
+                        <TextBlock Classes="hint" Margin="2,0,0,8" IsVisible="{Binding NoSplitSets}"
+                                   Text="No saved sets yet. Save your current splits as a set above, and any other split files you put in the game's save folder show up here too." />
+                        <ItemsControl ItemsSource="{Binding SplitSets}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:SplitSetRow">
+                                    <Border Classes="card" Margin="0,0,4,8" Padding="16,12">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Margin="0,0,16,0">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" />
+                                                    <Border CornerRadius="4" Padding="6,1" VerticalAlignment="Center" Background="{DynamicResource SuccessBackground}"
+                                                            IsVisible="{Binding IsActive}">
+                                                        <TextBlock Text="In use" FontSize="11" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Classes="caption" Text="{Binding DetailText}" Margin="0,2,0,8" />
+                                                <ItemsControl ItemsSource="{Binding Times}" ItemTemplate="{StaticResource SplitChip}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding TotalText}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                <TextBlock Classes="caption" Text="Total" HorizontalAlignment="Right" Margin="0,0,0,8" />
+                                                <Button Classes="accent" IsVisible="{Binding IsNotActive}"
+                                                        Command="{Binding $parent[Window].((local:MainViewModel)DataContext).UseSplitSetCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <mi:MaterialIcon Kind="Check" />
+                                                        <TextBlock Text="Use these splits" FontWeight="SemiBold" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- Settings -->
             <TabItem AutomationProperties.Name="Settings">
                 <TabItem.Header>

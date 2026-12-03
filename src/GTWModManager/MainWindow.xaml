@@ -1,6 +1,7 @@
 ﻿<Window x:Class="GTWModManager.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:GTWModManager"
         Title="GTW Mod Manager" Icon="pack://application:,,,/Assets/app.ico" Width="1120" Height="780" MinWidth="860" MinHeight="560"
         AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver" PreviewKeyDown="Window_PreviewKeyDown"
         FontSize="13">
@@ -154,7 +155,7 @@
                         <TextBlock Text="Installed" />
                     </StackPanel>
                 </TabItem.Header>
-                <Grid Margin="0,12,0,0">
+                <Grid TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,12,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -306,7 +307,7 @@
                         <TextBlock Text="Browse community mods" />
                     </StackPanel>
                 </TabItem.Header>
-                <Grid Margin="0,12,0,0">
+                <Grid TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,12,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -434,6 +435,165 @@
                 </Grid>
             </TabItem>
 
+            <!-- Speedrun splits -->
+            <TabItem AutomationProperties.Name="Splits">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" Margin="0,0,9,0" />
+                        <TextBlock Text="Splits" />
+                    </StackPanel>
+                </TabItem.Header>
+                <TabItem.Resources>
+                    <!-- one split: chapter name over its time -->
+                    <DataTemplate x:Key="SplitChip">
+                        <Border Style="{StaticResource Badge}" Padding="10,5" Margin="0,0,8,8" MinWidth="96">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Chapter}" Style="{StaticResource Caption}" FontSize="11" />
+                                <TextBlock x:Name="Time" Text="{Binding Time}" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding HasTime}" Value="False">
+                                <Setter TargetName="Time" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                    <ItemsPanelTemplate x:Key="ChipPanel">
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </TabItem.Resources>
+                <ScrollViewer TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,12,4,0">
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding OpenSplitsFolderCommand}"
+                                    ToolTip="{Binding SplitsFolder}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE838;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                    <TextBlock Text="Open folder" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,12,0"
+                                       Text="The speedrun timer compares your run against these splits. Switch to a saved set, or save the current ones to come back to later. Gold splits aren't changed." />
+                        </DockPanel>
+
+                        <!-- the splits the game uses now -->
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                            <StackPanel>
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right"
+                                                Visibility="{Binding HasActiveSplits, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding ActiveSplits.TotalText}" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                        <TextBlock Text="Total" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE916;" Style="{StaticResource Icon}" Margin="0,0,10,0" />
+                                            <TextBlock Text="Current splits" Style="{StaticResource SectionText}" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding ActiveSplitsSubtitle}" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <TextBlock Text="{Binding NoActiveSplitsText}" Margin="0,8,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasActiveSplits}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <StackPanel Visibility="{Binding HasActiveSplits, Converter={StaticResource BoolToVis}}">
+                                    <ItemsControl ItemsSource="{Binding ActiveSplits.Times}" ItemTemplate="{StaticResource SplitChip}"
+                                                  ItemsPanel="{StaticResource ChipPanel}" Margin="0,12,0,4" />
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding SaveSplitsAsCommand}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE74E;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                                <TextBlock Text="Save as set" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Grid>
+                                            <TextBox Text="{Binding NewSplitSetName, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Padding="8,6" />
+                                            <TextBlock Text="Name for a new set, e.g. Sub 6 any%" Style="{StaticResource Placeholder}" Margin="9,0,0,0">
+                                                <TextBlock.Visibility>
+                                                    <Binding Path="NewSplitSetName.Length">
+                                                        <Binding.Converter>
+                                                            <local:ZeroToVisibleConverter />
+                                                        </Binding.Converter>
+                                                    </Binding>
+                                                </TextBlock.Visibility>
+                                            </TextBlock>
+                                        </Grid>
+                                    </DockPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- saved sets -->
+                        <TextBlock Text="Saved sets" Style="{StaticResource SectionText}" Margin="2,0,0,8" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="2,0,0,8"
+                                   Text="No saved sets yet. Save your current splits as a set above, and any other split files you put in the game's save folder show up here too.">
+                            <TextBlock.Visibility>
+                                <Binding Path="HasSplitSets">
+                                    <Binding.Converter>
+                                        <local:FalseToVisibleConverter />
+                                    </Binding.Converter>
+                                </Binding>
+                            </TextBlock.Visibility>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding SplitSets}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,4,8" Padding="16,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,16,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" />
+                                                    <Border CornerRadius="4" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                            Background="{DynamicResource SystemFillColorSuccessBackgroundBrush}"
+                                                            Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="In use" FontSize="11" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding DetailText}" Style="{StaticResource Caption}" Margin="0,2,0,8" />
+                                                <ItemsControl ItemsSource="{Binding Times}" ItemTemplate="{StaticResource SplitChip}" ItemsPanel="{StaticResource ChipPanel}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding TotalText}" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                <TextBlock Text="Total" Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0,0,0,8" />
+                                                <Button Style="{StaticResource PrimaryButton}" Margin="0"
+                                                        Command="{Binding DataContext.UseSplitSetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Button.Visibility>
+                                                        <Binding Path="IsActive">
+                                                            <Binding.Converter>
+                                                                <local:FalseToVisibleConverter />
+                                                            </Binding.Converter>
+                                                        </Binding>
+                                                    </Button.Visibility>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="&#xE8FB;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                                        <TextBlock Text="Use these splits" FontWeight="SemiBold" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- Settings -->
             <TabItem AutomationProperties.Name="Settings">
                 <TabItem.Header>
@@ -442,7 +602,7 @@
                         <TextBlock Text="Settings" />
                     </StackPanel>
                 </TabItem.Header>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,4,0" MaxWidth="820" HorizontalAlignment="Left">
 
                         <Border Style="{StaticResource Card}" Margin="0,0,0,10">

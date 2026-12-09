@@ -357,6 +357,15 @@ var proton = SplitsService.FolderFor(new GamePaths(Path.Combine(work, "steamapps
 Check(Platform.IsWindows || proton.Replace('\\', '/').EndsWith("steamapps/compatdata/2706170/pfx/drive_c/users/steamuser/AppData/LocalLow/Isto/Get To Work"),
       "splits: on Linux the folder is in Proton's drive next to the game: " + proton);
 
+// ---- Play: start Steam in the tray when it isn't running ---------------------------------------------
+var closedSteam = SteamLauncher.Build(steamRunning: false, @"C:\Program Files (x86)\Steam\steam.exe");
+Check(!closedSteam.IsUrl && closedSteam.Arguments.SequenceEqual(["-silent", "-applaunch", "2706170"]), "Play: Steam closed -> start steam.exe -silent -applaunch 2706170");
+Check(SteamLauncher.Build(steamRunning: true, @"C:\Program Files (x86)\Steam\steam.exe") is { IsUrl: true, FileName: "steam://rungameid/2706170" }, "Play: Steam open -> just the steam:// link, no window");
+Check(SteamLauncher.Build(steamRunning: false, null).IsUrl, "Play: Steam not found -> falls back to the steam:// link");
+Check(SteamLauncher.Build(steamRunning: false, SteamLauncher.FlatpakSteam) is { FileName: "flatpak" } fp
+      && fp.Arguments.SequenceEqual(["run", "com.valvesoftware.Steam", "-silent", "-applaunch", "2706170"]), "Play: Flatpak Steam on Linux");
+Console.WriteLine($"INFO  Steam program found: {SteamLauncher.FindSteam() ?? "no"}, running: {SteamLauncher.IsSteamRunning()}");
+
 // ---- Linux / Proton helpers (run on every OS; they only parse text) ----------------------------------
 Check(SteamLaunchOptions.Evaluate(null).State == LaunchOptionState.Missing, "launch options: none set");
 Check(SteamLaunchOptions.Evaluate("gamemoderun %command%").State == LaunchOptionState.Missing, "launch options: unrelated option");

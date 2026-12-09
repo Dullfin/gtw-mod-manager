@@ -928,11 +928,12 @@ public sealed class MainViewModel : Observable, IDisposable
 
     // ------------------------------------------------------------ helpers
 
+    /// <summary>Starts the game through Steam; if Steam isn't open yet, it starts in the tray without its window.</summary>
     private void Launch()
     {
         try
         {
-            Process.Start(new ProcessStartInfo($"steam://rungameid/{GamePaths.SteamAppId}") { UseShellExecute = true });
+            SteamLauncher.Launch();
         }
         catch (System.ComponentModel.Win32Exception)
         {

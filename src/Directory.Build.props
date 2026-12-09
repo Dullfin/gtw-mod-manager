@@ -6,6 +6,6 @@
     Bump this, commit, then run tools/build-release.ps1.
   -->
   <PropertyGroup>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
   </PropertyGroup>
 </Project>

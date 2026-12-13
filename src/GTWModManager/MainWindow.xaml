@@ -153,6 +153,11 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8F1;" Style="{StaticResource Icon}" Margin="0,0,9,0" />
                         <TextBlock Text="Installed" />
+                        <Border CornerRadius="9" MinWidth="18" Padding="5,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                Background="#FFB900" ToolTip="Mod updates available"
+                                Visibility="{Binding HasModUpdates, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding ModUpdatesCount}" FontSize="11" FontWeight="SemiBold" Foreground="Black" HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </TabItem.Header>
                 <Grid TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,12,0,0">
@@ -188,13 +193,44 @@
                         <ComboBox ItemsSource="{Binding ModFilters}" SelectedItem="{Binding ModFilter}" Width="170" Margin="8,0,0,0"
                                   VerticalContentAlignment="Center" ToolTip="Show only some mods" />
                         <TextBlock Text="{Binding ModCountText}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <TextBlock Text="Checking for mod updates..." Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                   Visibility="{Binding IsCheckingModUpdates, Converter={StaticResource BoolToVis}}" />
                     </DockPanel>
 
                     <TextBlock Grid.Row="1" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="2,10,0,8"
                                Text="Tick a mod to load it. Mods for the loader that's off are dimmed. Drop .zip, .7z, .rar or .dll files anywhere to install." />
 
+                    <StackPanel Grid.Row="2">
+                    <!-- Newer versions of installed mods. Never installed without a click. -->
+                    <Border CornerRadius="6" Padding="12,8" Margin="0,0,0,8"
+                            Background="{DynamicResource SystemFillColorAttentionBackgroundBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                            Visibility="{Binding ShowModUpdatesBanner, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="Not now" Style="{StaticResource ToolButton}" Command="{Binding HideModUpdatesCommand}"
+                                        ToolTip="Hide this until you next open the app" />
+                                <Button Content="{Binding SkipModUpdatesText}" Style="{StaticResource ToolButton}" Command="{Binding SkipModUpdatesCommand}"
+                                        ToolTip="Don't show this again for these versions. It comes back when a newer one is out." />
+                                <Button Style="{StaticResource PrimaryButton}" Command="{Binding UpdateAllModsCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" Margin="0,0,8,0" />
+                                        <TextBlock Text="{Binding UpdateAllText}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Left" Text="&#xE895;" Style="{StaticResource Icon}" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,10,0" />
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding ModUpdatesTitle}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <TextBlock Text="Updating keeps each mod enabled or disabled as it is, and keeps its settings."
+                                           Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
                     <!-- DLLs BepInEx can't see -->
-                    <Border Grid.Row="2" CornerRadius="6" Padding="12,8" Margin="0,0,0,8"
+                    <Border CornerRadius="6" Padding="12,8" Margin="0,0,0,8"
                             Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
                             BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                         <Border.Style>
@@ -211,6 +247,7 @@
                             <TextBlock Text="{Binding StraysHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
 
                     <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0">
                         <Grid>
@@ -268,7 +305,18 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="80" ElementStyle="{StaticResource DimCell}" />
+                                    <DataGridTemplateColumn Header="Version" Width="90" SortMemberPath="Version">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center" Margin="4,0">
+                                                    <TextBlock Text="{Binding Version}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding UpdateVersion, StringFormat=New: {0}}" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" TextTrimming="CharacterEllipsis"
+                                                               Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Loader" Binding="{Binding LoaderText}" Width="1.1*" ElementStyle="{StaticResource DimCell}" />
                                     <DataGridTextColumn Header="Source" Binding="{Binding KindText}" Width="1*" ElementStyle="{StaticResource DimCell}" />
                                     <DataGridTextColumn Header="Location" Binding="{Binding Location}" Width="1.7*" ElementStyle="{StaticResource DimCell}" />
@@ -276,6 +324,16 @@
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                    <Button Style="{StaticResource SmallButton}" ToolTip="Download and install the newest version"
+                                                            Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVis}}"
+                                                            Command="{Binding DataContext.UpdateModCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"
+                                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                            <TextBlock Text="{Binding UpdateText}" FontWeight="SemiBold" />
+                                                        </StackPanel>
+                                                    </Button>
                                                     <Button Style="{StaticResource SmallButton}" Content="Move into plugins"
                                                             Visibility="{Binding IsStray, Converter={StaticResource BoolToVis}}"
                                                             Command="{Binding DataContext.AdoptCommand, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -631,6 +689,22 @@
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="Load" Style="{StaticResource ToolButton}" Command="{Binding SaveIndexUrlCommand}" />
                                     <TextBox Text="{Binding IndexUrl, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE74D;" Style="{StaticResource Icon}" Margin="0,0,10,0" />
+                                    <TextBlock Text="Removed mods" Style="{StaticResource SectionText}" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" TextWrapping="Wrap"
+                                           Text="Removing, replacing or updating a mod moves its old files to a trash folder in the game folder, so you can get them back. Empty it to free the space." />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Empty trash" Style="{StaticResource ToolButton}" Command="{Binding EmptyTrashCommand}" />
+                                    <Button DockPanel.Dock="Right" Content="Open folder" Style="{StaticResource ToolButton}" Command="{Binding OpenTrashCommand}" />
+                                    <TextBlock Text="{Binding TrashText}" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                 </DockPanel>
                             </StackPanel>
                         </Border>

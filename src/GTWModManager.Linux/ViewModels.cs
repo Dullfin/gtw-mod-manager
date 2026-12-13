@@ -71,6 +71,18 @@ public sealed class ModRow(ModInfo info, bool loaderActive) : Observable
 
     private bool _isEnabled = info.IsEnabled;
     public bool IsEnabled { get => _isEnabled; set => Set(ref _isEnabled, value); }
+
+    /// <summary>The newer version in the community list, if there is one.</summary>
+    private string? _updateVersion;
+    public string? UpdateVersion
+    {
+        get => _updateVersion;
+        set { if (Set(ref _updateVersion, value)) { Raise(nameof(HasUpdate)); Raise(nameof(UpdateText)); Raise(nameof(NewVersionText)); } }
+    }
+
+    public bool HasUpdate => UpdateVersion is not null;
+    public string UpdateText => $"Update to {UpdateVersion}";
+    public string NewVersionText => $"New: {UpdateVersion}";
 }
 
 public sealed class CatalogRow(IndexEntry entry) : Observable

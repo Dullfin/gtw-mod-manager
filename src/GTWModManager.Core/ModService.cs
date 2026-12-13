@@ -455,6 +455,28 @@ public sealed class ModService
         return result;
     }
 
+    // ---------------------------------------------------------------- trash
+
+    /// <summary>How many removed mods are in the trash folder, and how much space they take.</summary>
+    public (int Count, long Bytes) TrashInfo()
+    {
+        var dir = new DirectoryInfo(Paths.TrashDir);
+        if (!dir.Exists) return (0, 0);
+        int count = dir.GetFileSystemInfos().Length;
+        long bytes = dir.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+        return (count, bytes);
+    }
+
+    /// <summary>Permanently deletes everything in the trash folder.</summary>
+    public void EmptyTrash()
+    {
+        var dir = new DirectoryInfo(Paths.TrashDir);
+        if (!dir.Exists) return;
+        foreach (var file in dir.EnumerateFiles("*", SearchOption.AllDirectories))
+            if (file.IsReadOnly) file.IsReadOnly = false;
+        dir.Delete(recursive: true);
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private static bool PathExists(string path) => File.Exists(path) || Directory.Exists(path);

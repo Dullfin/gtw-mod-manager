@@ -23,12 +23,16 @@ public sealed class MainViewModel : Observable, IDisposable
     public MainViewModel()
     {
         _indexUrl = _settings.EffectiveIndexUrl;
-        RefreshCommand = new RelayCommand(_ => RunAsync("Refreshing", async () =>
+        RefreshCommand = new RelayCommand(async _ =>
         {
-            _catalog.ClearReleaseCache();
-            await RefreshAllAsync();
-            FlattenOldInstalls();
-        }), _ => !IsBusy);
+            await RunAsync("Refreshing", async () =>
+            {
+                _catalog.ClearReleaseCache();
+                await RefreshAllAsync();
+                FlattenOldInstalls();
+            });
+            await CheckModUpdatesQuietlyAsync();
+        }, _ => !IsBusy);
         BrowseGameCommand = new RelayCommand(BrowseGame, () => !IsBusy);
         InstallFileCommand = new RelayCommand(InstallFileDialog, () => HasGame && !IsBusy);
         InstallLoaderCommand = new RelayCommand(p => RunAsync("Installing mod loader", () => InstallLoaderAndOfferSwitchAsync(ParseLoader(p)!.Value)), _ => HasGame && !IsBusy);
@@ -39,7 +43,14 @@ public sealed class MainViewModel : Observable, IDisposable
         UninstallCommand = new RelayCommand(p => RunAsync("Removing", () => UninstallAsync((ModRow)p!)), _ => !IsBusy);
         AdoptCommand = new RelayCommand(p => RunAsync("Moving", () => AdoptAsync((ModRow)p!)), _ => !IsBusy);
         InstallCatalogCommand = new RelayCommand(p => RunAsync("Installing", () => InstallFromCatalogAsync((CatalogRow)p!)), _ => HasGame && !IsBusy);
-        CheckUpdatesCommand = new RelayCommand(_ => RunAsync("Checking for new versions", CheckLatestVersionsAsync), _ => !IsBusy);
+        CheckUpdatesCommand = new RelayCommand(_ => RunAsync("Checking for new versions", CheckAllLatestVersionsAsync), _ => !IsBusy);
+        UpdateModCommand = new RelayCommand(p => RunAsync("Updating", () => UpdateModsAsync([(ModRow)p!])), _ => HasGame && !IsBusy);
+        UpdateAllModsCommand = new RelayCommand(_ => RunAsync("Updating mods", () => UpdateModsAsync(Mods.Where(m => m.HasUpdate).ToList())),
+            _ => HasGame && !IsBusy && HasModUpdates);
+        SkipModUpdatesCommand = new RelayCommand(SkipModUpdates);
+        HideModUpdatesCommand = new RelayCommand(() => { _modUpdatesHidden = true; Raise(nameof(ShowModUpdatesBanner)); });
+        OpenTrashCommand = new RelayCommand(() => OpenFolder(_service?.Paths.TrashDir), () => HasGame);
+        EmptyTrashCommand = new RelayCommand(_ => RunAsync("Emptying the trash", EmptyTrashAsync), _ => HasGame && !IsBusy && _trashCount > 0);
         OpenHomepageCommand = new RelayCommand(p => { OpenUrl(((CatalogRow)p!).Entry.WebsiteUrl); return Task.CompletedTask; });
         SaveIndexUrlCommand = new RelayCommand(_ => RunAsync("Loading mod list", SaveIndexUrlAsync), _ => !IsBusy);
         CancelWaitCommand = new RelayCommand(() => _watchCts?.Cancel());
@@ -51,6 +62,9 @@ public sealed class MainViewModel : Observable, IDisposable
         ModsView.Filter = o => MatchesMod((ModRow)o);
         CatalogView = CollectionViewSource.GetDefaultView(Catalog);
         CatalogView.Filter = o => MatchesCatalog((CatalogRow)o);
+        // Mods with an update waiting go to the top of the community list.
+        CatalogView.SortDescriptions.Add(new SortDescription(nameof(CatalogRow.HasUpdate), ListSortDirection.Descending));
+        CatalogView.SortDescriptions.Add(new SortDescription(nameof(CatalogRow.Name), ListSortDirection.Ascending));
 
         SetGameDir(_settings.GameDir is { } dir && File.Exists(Path.Combine(dir, GamePaths.ExeName))
             ? GameLocator.RealCase(dir) : GameLocator.Find());
@@ -195,7 +209,7 @@ public sealed class MainViewModel : Observable, IDisposable
     public ICollectionView CatalogView { get; }
 
     private static readonly string[] ModFilterOptions =
-        ["All mods", "Enabled", "Disabled", "Active loader only", "BepInEx", "MelonLoader", "Needs attention"];
+        ["All mods", "Updates available", "Enabled", "Disabled", "Active loader only", "BepInEx", "MelonLoader", "Needs attention"];
 
     private static readonly string[] CatalogFilterOptions =
         ["All mods", "Not installed", "Installed", "Updates available", "GitHub", "Nexus Mods", "BepInEx", "MelonLoader"];
@@ -250,6 +264,7 @@ public sealed class MainViewModel : Observable, IDisposable
     {
         bool filter = ModFilter switch
         {
+            "Updates available" => row.HasUpdate,
             "Enabled" => row.IsEnabled,
             "Disabled" => !row.IsEnabled,
             "Active loader only" => row.IsLoaderActive,
@@ -318,6 +333,12 @@ public sealed class MainViewModel : Observable, IDisposable
     public RelayCommand AdoptCommand { get; }
     public RelayCommand InstallCatalogCommand { get; }
     public RelayCommand CheckUpdatesCommand { get; }
+    public RelayCommand UpdateModCommand { get; }
+    public RelayCommand UpdateAllModsCommand { get; }
+    public RelayCommand SkipModUpdatesCommand { get; }
+    public RelayCommand HideModUpdatesCommand { get; }
+    public RelayCommand OpenTrashCommand { get; }
+    public RelayCommand EmptyTrashCommand { get; }
     public RelayCommand OpenHomepageCommand { get; }
     public RelayCommand SaveIndexUrlCommand { get; }
     public RelayCommand CancelWaitCommand { get; }
@@ -476,6 +497,7 @@ public sealed class MainViewModel : Observable, IDisposable
         FlattenOldInstalls();
         await FinishUpdateAsync();
         await RefreshNexusUserAsync();
+        await CheckModUpdatesQuietlyAsync();
         await CheckForAppUpdateAsync(manual: false);
     }
 
@@ -553,6 +575,7 @@ public sealed class MainViewModel : Observable, IDisposable
                      nameof(IsVanillaActive), nameof(IsBepInExActive), nameof(IsMelonActive), nameof(LoaderHint), nameof(StraysHint) })
             Raise(p);
         RefreshModsView();
+        RefreshTrash();
         UpdateInstalledVersions();
     }
 
@@ -563,37 +586,210 @@ public sealed class MainViewModel : Observable, IDisposable
             var installed = _service?.Registry.Find(row.Entry.Id);
             row.InstalledVersion = installed is null ? null : installed.Version ?? "?";
         }
-        RefreshCatalogView();
+        RefreshUpdateState();
     }
 
-    private async Task CheckLatestVersionsAsync()
+    // ------------------------------------------------------------ mod updates
+
+    /// <summary>Installed mods with a newer version in the community list.</summary>
+    public int ModUpdatesCount => Mods.Count(m => m.HasUpdate);
+    public bool HasModUpdates => ModUpdatesCount > 0;
+
+    public string ModUpdatesTitle
+    {
+        get
+        {
+            var updates = Mods.Where(m => m.HasUpdate).ToList();
+            return updates.Count switch
+            {
+                0 => "",
+                1 => $"{updates[0].Name} {updates[0].UpdateVersion} is available. You have {updates[0].Version}.",
+                _ => $"{updates.Count} mod updates are available: {string.Join(", ", updates.Select(u => u.Name))}.",
+            };
+        }
+    }
+
+    public string UpdateAllText => ModUpdatesCount == 1 ? "Update" : "Update all";
+
+    /// <summary>
+    /// The banner shows while there's an update the user hasn't skipped, unless they chose "Not now"
+    /// (which lasts until the app is next opened). The badge and row buttons always show.
+    /// </summary>
+    public bool ShowModUpdatesBanner => !_modUpdatesHidden && Mods.Any(m => m.HasUpdate && !_settings.DismissedModUpdates.Contains(UpdateKey(m)));
+
+    private bool _modUpdatesHidden;
+
+    public string SkipModUpdatesText => ModUpdatesCount == 1 ? "Skip this version" : "Skip these versions";
+
+    private static string UpdateKey(ModRow m) => $"{m.Info.Id}@{m.UpdateVersion}";
+
+    private void SkipModUpdates()
+    {
+        // Keep earlier entries too: a mod whose check failed this time shouldn't bring the banner back later.
+        _settings.DismissedModUpdates = _settings.DismissedModUpdates
+            .Union(Mods.Where(m => m.HasUpdate).Select(UpdateKey)).TakeLast(200).ToList();
+        _settings.Save();
+        Raise(nameof(ShowModUpdatesBanner));
+    }
+
+    // ------------------------------------------------------------ trash
+
+    private int _trashCount;
+    private string _trashText = "";
+    public string TrashText { get => _trashText; private set => Set(ref _trashText, value); }
+
+    private void RefreshTrash()
+    {
+        if (_service is null) { _trashCount = 0; TrashText = "Choose the game folder first."; return; }
+        try
+        {
+            var (count, bytes) = _service.TrashInfo();
+            _trashCount = count;
+            TrashText = count == 0 ? "The trash is empty."
+                : $"{count} item{(count == 1 ? "" : "s")} in the trash, using {FormatSize(bytes)}.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            TrashText = "Couldn't read the trash folder: " + e.Message;
+        }
+        CommandManagerInvalidate();
+    }
+
+    private static string FormatSize(long bytes) =>
+        bytes >= 1 << 30 ? $"{bytes / (double)(1 << 30):0.#} GB"
+        : bytes >= 1 << 20 ? $"{bytes / (double)(1 << 20):0.#} MB"
+        : $"{Math.Max(1, bytes / 1024)} KB";
+
+    private Task EmptyTrashAsync()
+    {
+        RefreshTrash();
+        if (_trashCount == 0) return Task.CompletedTask;
+        if (!Confirm($"Permanently delete everything in the trash? {TrashText}\n\n" +
+                     "This can't be undone. Mods you removed or replaced can't be brought back afterwards."))
+            return Task.CompletedTask;
+        _service!.EmptyTrash();
+        RefreshTrash();
+        Status = "Emptied the trash.";
+        return Task.CompletedTask;
+    }
+
+    private bool _isCheckingModUpdates;
+    public bool IsCheckingModUpdates { get => _isCheckingModUpdates; private set => Set(ref _isCheckingModUpdates, value); }
+
+    /// <summary>Re-sorts the community list and marks installed mods that have an update.</summary>
+    private void RefreshUpdateState()
+    {
+        var latest = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in Catalog)
+            if (c.HasUpdate) latest.TryAdd(c.Entry.Id, c.LatestVersion!);
+        foreach (var m in Mods)
+            m.UpdateVersion = m.Info.Kind == ModKind.Managed && !m.Info.IsMissing && latest.TryGetValue(m.Info.Id, out var v) ? v : null;
+        RefreshCatalogView();
+        RefreshModsView();
+        foreach (var p in new[] { nameof(ModUpdatesCount), nameof(HasModUpdates), nameof(ModUpdatesTitle), nameof(UpdateAllText), nameof(ShowModUpdatesBanner), nameof(SkipModUpdatesText) }) Raise(p);
+        CommandManagerInvalidate();
+    }
+
+    /// <summary>Looks up the newest version of every installed community mod, without blocking the window. Never installs anything.</summary>
+    private async Task CheckModUpdatesQuietlyAsync()
+    {
+        if (IsCheckingModUpdates || !HasGame) return;
+        IsCheckingModUpdates = true;
+        try { await CheckLatestVersionsAsync(installedOnly: true); }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or NexusException) { }
+        finally { IsCheckingModUpdates = false; }
+    }
+
+    private async Task CheckAllLatestVersionsAsync()
+    {
+        var (updates, failed, skippedNexus) = await CheckLatestVersionsAsync(installedOnly: false);
+        Status = (updates == 0 ? "Everything is up to date." : $"{updates} update(s) available.") +
+                 (failed > 0 ? $" {failed} mod(s) couldn't be checked." : "") +
+                 (skippedNexus > 0 ? $" Add a Nexus API key in Settings to check {skippedNexus} Nexus mod(s)." : "");
+    }
+
+    private async Task<(int Updates, int Failed, int SkippedNexus)> CheckLatestVersionsAsync(bool installedOnly)
     {
         int failed = 0, skippedNexus = 0;
         using var nexus = NexusClientOrNull();
-        foreach (var row in Catalog)
+        // A snapshot: the list can be rebuilt by a refresh while we wait on the network.
+        var entries = Catalog.Where(c => !installedOnly || c.IsInstalled).Select(c => c.Entry).ToList();
+        foreach (var entry in entries)
         {
+            string? version;
             try
             {
-                if (row.Entry.Nexus is { } n)
+                if (entry.Nexus is { } n)
                 {
                     if (nexus is null) { skippedNexus++; continue; }
-                    row.LatestVersion = (await nexus.GetModAsync(n)).Version;
+                    version = (await nexus.GetModAsync(n)).Version;
                 }
                 else
                 {
-                    row.LatestVersion = (await _catalog.ResolveAsync(row.Entry, fresh: true)).Version;
+                    version = (await _catalog.ResolveAsync(entry, fresh: true)).Version;
                 }
             }
             catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or NexusException)
             {
                 failed++;
+                continue;
+            }
+#if DEBUG
+            // Preview the update banner without a real update: GTWMM_PRETEND_UPDATES=1 bumps every version found.
+            if (Environment.GetEnvironmentVariable("GTWMM_PRETEND_UPDATES") == "1" && version is not null) version = PretendNewer(version);
+#endif
+            if (Catalog.FirstOrDefault(c => c.Entry.Id == entry.Id) is { } row) row.LatestVersion = version;
+        }
+        RefreshUpdateState();
+        return (Catalog.Count(c => c.HasUpdate), failed, skippedNexus);
+    }
+
+#if DEBUG
+    private static string PretendNewer(string version)
+    {
+        var parts = version.TrimStart('v').Split('.');
+        return int.TryParse(parts[^1], out var last) ? string.Join('.', parts[..^1].Append((last + 1).ToString())) : version + ".1";
+    }
+#endif
+
+    /// <summary>Installs the newest version of each mod. Each keeps its enabled or disabled state and its settings.</summary>
+    private async Task UpdateModsAsync(IReadOnlyList<ModRow> rows)
+    {
+        var targets = rows
+            .Select(r => (Row: r, Entry: Catalog.FirstOrDefault(c => c.Entry.Id.Equals(r.Info.Id, StringComparison.OrdinalIgnoreCase))?.Entry))
+            .Where(t => t.Entry is not null && t.Row.HasUpdate)
+            .ToList();
+        if (targets.Count == 0) return;
+
+        var browser = targets.Any(t => t.Entry!.Nexus is not null) && _nexusUser?.IsPremium != true;
+        var question = targets.Count == 1
+            ? $"Update {targets[0].Row.Name} from {targets[0].Row.Version} to {targets[0].Row.UpdateVersion}?\n\n" +
+              "It stays enabled or disabled as it is now, and its settings are kept."
+            : $"Update {targets.Count} mods?\n\n" +
+              string.Join("\n", targets.Select(t => $"{t.Row.Name}   {t.Row.Version} → {t.Row.UpdateVersion}")) +
+              "\n\nEach mod stays enabled or disabled as it is now, and its settings are kept.";
+        if (!Confirm(question + " The old files go to the trash." +
+                     (browser ? $"\n\nNexus Mods files download in your browser{(targets.Count > 1 ? ", one at a time" : "")}." : "")))
+            return;
+
+        var failures = new List<string>();
+        int updated = 0;
+        foreach (var (row, entry) in targets)
+        {
+            try
+            {
+                if (await InstallEntryAsync(entry!) is not null) updated++;
+            }
+            catch (Exception e) when (e is not OperationCanceledException && targets.Count > 1)
+            {
+                failures.Add($"{row.Name}: {e.Message}");
             }
         }
-        RefreshCatalogView();
-        var updates = Catalog.Count(c => c.HasUpdate);
-        Status = (updates == 0 ? "Everything is up to date." : $"{updates} update(s) available.") +
-                 (failed > 0 ? $" {failed} mod(s) couldn't be checked." : "") +
-                 (skippedNexus > 0 ? $" Add a Nexus API key in Settings to check {skippedNexus} Nexus mod(s)." : "");
+        RefreshInstalled();
+        if (targets.Count > 1)
+            Status = updated == targets.Count ? $"Updated {updated} mods." : $"Updated {updated} of {targets.Count} mods.";
+        if (failures.Count > 0)
+            Error("Some mods couldn't be updated:\n\n" + string.Join("\n", failures));
     }
 
     private async Task SaveIndexUrlAsync()
@@ -745,6 +941,11 @@ public sealed class MainViewModel : Observable, IDisposable
         if (row.InstalledVersion is null &&
             !Confirm($"Install {row.Name} by {(row.Author is { Length: > 0 } a ? a : "unknown")}?\n\nSource: {row.SourceText}\n\n" +
                      "Mods run with the same access to your PC as the game. Only install mods you trust."))
+            return;
+        if (row.InstalledVersion is not null &&
+            !Confirm((row.HasUpdate ? $"Update {row.Name} from {row.InstalledVersion} to {row.LatestVersion}?"
+                                     : $"Reinstall {row.Name} {row.InstalledVersion}?") +
+                     "\n\nIt stays enabled or disabled as it is now, and its settings are kept. The old files go to the trash."))
             return;
 
         foreach (var depId in row.Entry.Dependencies)

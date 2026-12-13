@@ -160,6 +160,11 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <mi:MaterialIcon Kind="Bookshelf" />
                         <TextBlock Text="Installed" />
+                        <Border CornerRadius="9" MinWidth="18" Padding="5,0" VerticalAlignment="Center"
+                                Background="#FFB900" ToolTip.Tip="Mod updates available"
+                                IsVisible="{Binding HasModUpdates}">
+                            <TextBlock Text="{Binding ModUpdatesCount}" FontSize="11" FontWeight="SemiBold" Foreground="Black" HorizontalAlignment="Center" />
+                        </Border>
                     </StackPanel>
                 </TabItem.Header>
                 <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="0,12,0,0">
@@ -171,7 +176,10 @@
                         </TextBox>
                         <ComboBox Grid.Column="1" Width="170" Margin="8,0,0,0" ItemsSource="{Binding ModFilters}" SelectedItem="{Binding ModFilter}"
                                   ToolTip.Tip="Show only some mods" VerticalAlignment="Stretch" />
-                        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding ModCountText}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Classes="caption" Text="{Binding ModCountText}" />
+                            <TextBlock Classes="caption" Text="Checking for mod updates..." IsVisible="{Binding IsCheckingModUpdates}" />
+                        </StackPanel>
                         <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
                             <Button Command="{Binding OpenModsFolderCommand}" ToolTip.Tip="Open the active loader's mods folder">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -191,19 +199,46 @@
                     <TextBlock Grid.Row="1" Classes="caption" TextWrapping="Wrap" Margin="2,10,0,8"
                                Text="Tick a mod to load it. Mods for the loader that's off are dimmed. Drop .zip, .7z, .rar or .dll files anywhere to install." />
 
+                    <StackPanel Grid.Row="2">
+                    <!-- Newer versions of installed mods. Never installed without a click. -->
+                    <Border Classes="banner" Padding="12,8" Margin="0,0,0,8" Background="{DynamicResource AttentionBackground}"
+                            IsVisible="{Binding ShowModUpdatesBanner}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <mi:MaterialIcon Kind="Update" Margin="0,0,10,0" Foreground="{DynamicResource AccentText}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding ModUpdatesTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Classes="caption" TextWrapping="Wrap"
+                                           Text="Updating keeps each mod enabled or disabled as it is, and keeps its settings." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Content="Not now" Command="{Binding HideModUpdatesCommand}"
+                                        ToolTip.Tip="Hide this until you next open the app" />
+                                <Button Content="{Binding SkipModUpdatesText}" Command="{Binding SkipModUpdatesCommand}"
+                                        ToolTip.Tip="Don't show this again for these versions. It comes back when a newer one is out." />
+                                <Button Classes="accent" Command="{Binding UpdateAllModsCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <mi:MaterialIcon Kind="Download" />
+                                        <TextBlock Text="{Binding UpdateAllText}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
                     <!-- DLLs BepInEx can't see -->
-                    <Border Grid.Row="2" Classes="banner" Padding="12,8" Margin="0,0,0,8" Background="{DynamicResource CautionBackground}"
+                    <Border Classes="banner" Padding="12,8" Margin="0,0,0,8" Background="{DynamicResource CautionBackground}"
                             IsVisible="{Binding HasStrays}">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <mi:MaterialIcon Kind="AlertOutline" Foreground="{DynamicResource CautionIcon}" />
                             <TextBlock Text="{Binding StraysHint}" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
+                    </StackPanel>
 
                     <Border Grid.Row="3" Classes="card" Padding="0">
                         <Grid RowDefinitions="Auto,*">
                             <!-- column headers; the same widths as each row below -->
-                            <Grid ColumnDefinitions="64,2.2*,80,1.1*,1*,1.7*,220" Margin="0,10,0,8">
+                            <Grid ColumnDefinitions="64,2.2*,90,1.1*,1*,1.7*,270" Margin="0,10,0,8">
                                 <TextBlock Grid.Column="0" Classes="caption" Text="Load" HorizontalAlignment="Center" />
                                 <TextBlock Grid.Column="1" Classes="caption" Text="Name" />
                                 <TextBlock Grid.Column="2" Classes="caption" Text="Version" />
@@ -225,7 +260,7 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="local:ModRow">
                                             <Border Classes="row" Opacity="{Binding RowOpacity}">
-                                                <Grid ColumnDefinitions="64,2.2*,80,1.1*,1*,1.7*,220">
+                                                <Grid ColumnDefinitions="64,2.2*,90,1.1*,1*,1.7*,270">
                                                     <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="0" Padding="0"
                                                               IsChecked="{Binding IsEnabled}" IsEnabled="{Binding CanToggle}"
                                                               Command="{Binding $parent[Window].((local:MainViewModel)DataContext).ToggleCommand}"
@@ -234,12 +269,24 @@
                                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Classes="caption" FontSize="11" Text="{Binding Guids}" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
-                                                    <TextBlock Grid.Column="2" Classes="hint" Text="{Binding Version}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                        <TextBlock Classes="hint" Text="{Binding Version}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding NewVersionText}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource AccentText}" IsVisible="{Binding HasUpdate}" />
+                                                    </StackPanel>
                                                     <TextBlock Grid.Column="3" Classes="hint" Text="{Binding LoaderText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Grid.Column="4" Classes="hint" Text="{Binding KindText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Grid.Column="5" Classes="hint" Text="{Binding Location}" VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding Location}" />
                                                     <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" Margin="0,0,12,0">
+                                                        <Button Classes="small" ToolTip.Tip="Download and install the newest version" IsVisible="{Binding HasUpdate}"
+                                                                Command="{Binding $parent[Window].((local:MainViewModel)DataContext).UpdateModCommand}"
+                                                                CommandParameter="{Binding}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <mi:MaterialIcon Kind="Download" Width="14" Height="14" Foreground="{DynamicResource AccentText}" />
+                                                                <TextBlock Text="{Binding UpdateText}" FontWeight="SemiBold" />
+                                                            </StackPanel>
+                                                        </Button>
                                                         <Button Classes="small" Content="Move into plugins" IsVisible="{Binding IsStray}"
                                                                 Command="{Binding $parent[Window].((local:MainViewModel)DataContext).AdoptCommand}"
                                                                 CommandParameter="{Binding}" />
@@ -526,6 +573,22 @@
                                 <Grid ColumnDefinitions="*,Auto">
                                     <TextBox Text="{Binding IndexUrl}" />
                                     <Button Grid.Column="1" Margin="6,0,0,0" Content="Load" Command="{Binding SaveIndexUrlCommand}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Classes="card">
+                            <StackPanel Spacing="4">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <mi:MaterialIcon Kind="DeleteOutline" />
+                                    <TextBlock Classes="section" Text="Removed mods" />
+                                </StackPanel>
+                                <TextBlock Classes="hint" Margin="0,0,0,4" TextWrapping="Wrap"
+                                           Text="Removing, replacing or updating a mod moves its old files to a trash folder in the game folder, so you can get them back. Empty it to free the space." />
+                                <Grid ColumnDefinitions="*,Auto,Auto">
+                                    <TextBlock Text="{Binding TrashText}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Margin="6,0,0,0" Content="Open folder" Command="{Binding OpenTrashCommand}" />
+                                    <Button Grid.Column="2" Margin="6,0,0,0" Content="Empty trash" Command="{Binding EmptyTrashCommand}" />
                                 </Grid>
                             </StackPanel>
                         </Border>

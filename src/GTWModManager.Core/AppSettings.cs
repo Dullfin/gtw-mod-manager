@@ -19,6 +19,9 @@ public sealed class AppSettings
     /// <summary>An app version the user chose to skip; no banner is shown for it.</summary>
     public string? SkippedAppVersion { get; set; }
 
+    /// <summary>Mod updates ("id@version") the user closed the banner for; the banner returns only for other updates.</summary>
+    public List<string> DismissedModUpdates { get; set; } = [];
+
     /// <summary>Raw URL of the community mods.json. Null means <see cref="DefaultIndexUrl"/>.</summary>
     public string? IndexUrl { get; set; }
 

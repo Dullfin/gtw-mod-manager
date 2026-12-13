@@ -113,6 +113,11 @@ Check(!File.Exists(Path.Combine(game, "evil.txt")) && !File.Exists(Path.Combine(
 var trash = svc.Uninstall(svc.Scan().Single(m => m.Id == "test.cool"));
 Check(!Directory.Exists(Path.Combine(paths.PluginsDir, "Cool")) && trash.StartsWith(paths.TrashDir), "uninstall moves files to GTWModManager\\trash");
 Check(File.Exists(Path.Combine(paths.BepInExDir, "config", "cool.cfg")), "uninstall keeps config");
+var (trashCount, trashBytes) = svc.TrashInfo();
+Check(trashCount > 0 && trashBytes > 0, $"trash info counts removed mods ({trashCount}, {trashBytes} bytes)");
+svc.EmptyTrash();
+Check(!Directory.Exists(paths.TrashDir) && svc.TrashInfo() == (0, 0) && File.Exists(Path.Combine(paths.BepInExDir, "config", "cool.cfg")),
+    "empty trash deletes only the trash folder");
 
 // ---- MelonLoader: fake install, detection, layouts --------------------------------------
 Directory.CreateDirectory(Path.Combine(game, "MelonLoader", "net35"));

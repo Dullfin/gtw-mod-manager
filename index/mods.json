@@ -2,6 +2,36 @@
   "schemaVersion": 1,
   "mods": [
     {
+      "id": "Dullfin.LevelEditor",
+      "name": "Level Editor",
+      "author": "Dullfin",
+      "description": "Build and play your own courses in game: curved ramps, launchers, cogs, pendulums, moving platforms and ice. Open it from Level Editor on the title screen; levels save as shareable JSON files.",
+      "repo": "Dullfin/gtw-level-editor",
+      "asset": "GTWLevelEditor.dll",
+      "loader": "bepinex",
+      "tags": [ "maps", "tools" ]
+    },
+    {
+      "id": "com.Dullfin.SpeedrunTools",
+      "name": "Speedrun Tools",
+      "author": "Dullfin",
+      "description": "Speedrun overlays: FPS display and switcher, input viewer, grab, podcast and attempt counters, and best split times saved automatically. Everything is movable, with profiles, OBS files and full controller support. F1 or hold Select opens the menu.",
+      "repo": "Dullfin/gtw-speedrun-tools",
+      "asset": "SpeedrunTools-*.zip",
+      "loader": "bepinex",
+      "tags": [ "speedrun", "ui", "tools" ]
+    },
+    {
+      "id": "com.Dullfin.PracticeMod",
+      "name": "Practice Mod",
+      "author": "Dullfin",
+      "description": "Speedrun practice: checkpoints in folders, segment practice with a ghost of your best, rewind, noclip, slow motion, physics changes, trail and line prediction, live game values and a climb helper. A rewrite of the original Practice Mod that brings over its checkpoints and binds; install only one. Tab opens the menu.",
+      "repo": "Dullfin/Practice-Mod",
+      "asset": "PracticeMod-*.zip",
+      "loader": "bepinex",
+      "tags": [ "speedrun", "practice", "tools" ]
+    },
+    {
       "id": "mxous.PodcastRandomizer",
       "name": "Podcast Randomizer",
       "author": "mxous",
@@ -12,67 +42,12 @@
       "tags": [ "gameplay", "randomizer" ]
     },
     {
-      "id": "Elwilo3.FpsToggleMod",
-      "name": "FpsToggleMod",
-      "author": "Elwilo3",
-      "description": "Switch FPS limits in-game with hotkeys (keyboard or controller), for speedrun tricks like topgrabs. H opens the menu.",
-      "repo": "Elwilo3/FpsToggleMod",
-      "asset": "FpsToggleMod.dll",
-      "loader": "bepinex",
-      "tags": [ "speedrun", "performance" ]
-    },
-    {
-      "id": "sinai-dev.UnityExplorer",
-      "name": "UnityExplorer",
-      "author": "sinai-dev",
-      "description": "In-game inspector for Unity objects, scenes and components. Useful for finding things to mod.",
-      "homepage": "https://github.com/sinai-dev/UnityExplorer",
-      "repo": "sinai-dev/UnityExplorer",
-      "asset": "UnityExplorer.BepInEx5.Mono.zip",
-      "loader": "bepinex",
-      "tags": [ "tools", "debug" ]
-    },
-    {
-      "id": "nexus.gettowork.2",
-      "name": "PracticeMod",
-      "author": "FinnLop",
-      "description": "Speedrun practice: save checkpoints and teleport back, NoClip, and adjust time scale, player size and acceleration. Includes preset checkpoints for the main splits.",
-      "nexus": { "modId": 2 },
-      "loader": "bepinex",
-      "tags": [ "speedrun", "practice" ]
-    },
-    {
-      "id": "nexus.gettowork.5",
-      "name": "TeleportTool",
-      "author": "REVNERV",
-      "description": "A simple menu for teleporting to important locations.",
-      "nexus": { "modId": 5 },
-      "tags": [ "practice" ]
-    },
-    {
-      "id": "nexus.gettowork.6",
-      "name": "Get To Multiplayer",
-      "author": "itslaymxd",
-      "description": "Online multiplayer over the internet, up to 100 players in one server.",
-      "nexus": { "modId": 6 },
-      "tags": [ "multiplayer" ]
-    },
-    {
       "id": "nexus.gettowork.7",
       "name": "Player Health",
       "author": "itslaymxd",
       "description": "Brings back the game's scrapped health system.",
       "nexus": { "modId": 7 },
       "tags": [ "gameplay" ]
-    },
-    {
-      "id": "nexus.gettowork.8",
-      "name": "FpsToggleMod (Nexus)",
-      "author": "FinnLop",
-      "description": "Toggle FPS limits on the fly with customizable keyboard and controller hotkeys. The Nexus release of FpsToggleMod; install only one copy.",
-      "nexus": { "modId": 8 },
-      "loader": "bepinex",
-      "tags": [ "speedrun", "performance" ]
     },
     {
       "id": "nexus.gettowork.9",
@@ -122,6 +97,16 @@
       "description": "Multiplayer over Steam Networking for The Corporate Ladder, Doinkler Portfolio and Doinkler Special.",
       "nexus": { "modId": 16 },
       "tags": [ "multiplayer" ]
+    },
+    {
+      "id": "com.palmblom.skiploadtimers",
+      "name": "SkipLoadTimers",
+      "author": "FinnLop",
+      "description": "Removes the fixed countdowns from the loading screen, making restarting about twice as fast on average.",
+      "repo": "Elwilo3/SkipLoadTimers",
+      "asset": "SkipLoadTimers.dll",
+      "loader": "bepinex",
+      "tags": [ "speedrun", "performance" ]
     }
   ]
 }

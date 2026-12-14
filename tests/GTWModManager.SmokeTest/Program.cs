@@ -427,7 +427,7 @@ if (realGame is not null)
 // ---- built-in list ----------------------------------------------------------------------------------
 using var client = new ModCatalogClient();
 var builtIn = await client.LoadIndexAsync(null);
-Check(builtIn.Mods.Count >= 14 && builtIn.Mods.Count(m => m.Nexus is not null) >= 11, $"built-in list has GitHub and Nexus mods ({builtIn.Mods.Count})");
+Check(builtIn.Mods.Any(m => m.Repo is not null) && builtIn.Mods.Any(m => m.Nexus is not null), $"built-in list has GitHub and Nexus mods ({builtIn.Mods.Count})");
 
 // ---- online: GitHub mods, MelonLoader download --------------------------------------------------------
 if (online)
